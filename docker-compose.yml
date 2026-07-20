@@ -1,0 +1,77 @@
+version: "3.9"
+
+services:
+  backend:
+    build: .
+    container_name: pm_backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_ENV: production
+      DEBUG: "False"
+      PORT: 5000
+      SECRET_KEY: ${SECRET_KEY:-change-this-super-secret-key}
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB_NAME: ${MONGO_DB_NAME:-project_management_db}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_DB: 0
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-this-jwt-secret-key}
+      JWT_ACCESS_TOKEN_EXPIRES_MINUTES: 15
+      JWT_REFRESH_TOKEN_EXPIRES_DAYS: 7
+      UPLOAD_FOLDER: uploads
+      MAX_CONTENT_LENGTH_MB: 10
+      RATE_LIMIT_DEFAULT: "200 per hour"
+      CORS_ORIGINS: "*"
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - pm_network
+
+  mongo:
+    image: mongo:7
+    container_name: pm_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pm_network
+
+  redis:
+    image: redis:7-alpine
+    container_name: pm_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - pm_network
+
+volumes:
+  mongo_data:
+  redis_data:
+  uploads_data:
+
+networks:
+  pm_network:
+    driver: bridge
